@@ -1,0 +1,37 @@
+name: insta-publish
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: '시험만 (true면 게시 안 함)'
+        default: 'false'
+permissions:
+  contents: write
+concurrency:
+  group: insta-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 때가 된 예약 올리기
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          DRY: ${{ github.event.inputs.dry || 'false' }}
+          REPO: ${{ github.repository }}
+        run: node publish.mjs
+      - name: 결과 저장
+        if: always()
+        run: |
+          git config user.name "insta-bot"
+          git config user.email "insta-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "publish result" && git push)
